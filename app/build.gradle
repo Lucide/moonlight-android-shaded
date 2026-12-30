@@ -157,7 +157,7 @@ android {
                 }
             }
 
-            applicationId "com.limelight.root"
+            applicationId "com.limelight.shaded.root"
             dimension "root"
             buildConfigField "boolean", "ROOT_BUILD", "true"
         }
@@ -169,7 +169,7 @@ android {
                 }
             }
 
-            applicationId "com.limelight"
+            applicationId "com.limelight.shaded"
             dimension "root"
             buildConfigField "boolean", "ROOT_BUILD", "false"
         }
@@ -204,8 +204,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
-            resValue "string", "app_label", "Moonlight (Debug)"
-            resValue "string", "app_label_root", "Moonlight (Root Debug)"
+            resValue "string", "app_label", "Moonlight Shaded (Debug)"
+            resValue "string", "app_label_root", "Moonlight Shaded (Root Debug)"
         }
         release {
             // To whomever is releasing/using an APK in release mode with
@@ -239,8 +239,8 @@ android {
             //
             // TL;DR: Leave the following line alone!
             applicationIdSuffix ".unofficial"
-            resValue "string", "app_label", "Moonlight"
-            resValue "string", "app_label_root", "Moonlight (Root)"
+            resValue "string", "app_label", "Moonlight Shaded"
+            resValue "string", "app_label_root", "Moonlight Shaded (Root)"
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

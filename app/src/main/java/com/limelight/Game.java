@@ -2555,7 +2555,19 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             // Update GameManager state to indicate we're "loading" while connecting
             UiHelper.notifyStreamConnecting(Game.this);
 
-            decoderRenderer.setRenderTarget(holder);
+            int[] outputLocation = new int[2];
+            int[] viewportLocation = new int[2];
+            View outputView = getWindow().getDecorView();
+            outputView.getLocationOnScreen(outputLocation);
+            streamView.getLocationOnScreen(viewportLocation);
+            decoderRenderer.setRenderTarget(
+                    holder,
+                    outputView.getWidth(),
+                    outputView.getHeight(),
+                    streamView.getWidth(),
+                    streamView.getHeight(),
+                    viewportLocation[0] - outputLocation[0],
+                    viewportLocation[1] - outputLocation[1]);
             conn.start(new AndroidAudioRenderer(Game.this, prefConfig.enableAudioFx),
                     decoderRenderer, Game.this);
         }

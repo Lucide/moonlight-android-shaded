@@ -32,6 +32,7 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.util.Range;
 import android.view.Choreographer;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 
 public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements Choreographer.FrameCallback {
@@ -66,6 +67,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private int initialWidth, initialHeight;
     private int videoFormat;
     private SurfaceHolder renderTarget;
+    private VideoPostProcessor videoPostProcessor;
+    private int renderOutputWidth, renderOutputHeight;
+    private int renderViewportWidth, renderViewportHeight;
+    private int renderViewportOffsetX, renderViewportOffsetY;
     private volatile boolean stopping;
     private CrashListener crashListener;
     private boolean reportedCrash;
@@ -267,8 +272,16 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return decoderInfo;
     }
 
-    public void setRenderTarget(SurfaceHolder renderTarget) {
+    public void setRenderTarget(SurfaceHolder renderTarget, int outputWidth, int outputHeight,
+                                int viewportWidth, int viewportHeight,
+                                int viewportOffsetX, int viewportOffsetY) {
         this.renderTarget = renderTarget;
+        this.renderOutputWidth = outputWidth;
+        this.renderOutputHeight = outputHeight;
+        this.renderViewportWidth = viewportWidth;
+        this.renderViewportHeight = viewportHeight;
+        this.renderViewportOffsetX = viewportOffsetX;
+        this.renderViewportOffsetY = viewportOffsetY;
     }
 
     public MediaCodecDecoderRenderer(Activity activity, PreferenceConfiguration prefs,
@@ -518,7 +531,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         LimeLog.info("Configuring with format: "+format);
 
-        videoDecoder.configure(format, renderTarget.getSurface(), null, 0);
+        Surface decoderSurface = videoPostProcessor != null ?
+                videoPostProcessor.getDecoderSurface() : renderTarget.getSurface();
+        videoDecoder.configure(format, decoderSurface, null, 0);
 
         configuredFormat = format;
 
@@ -683,6 +698,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.initialHeight = height;
         this.videoFormat = format;
         this.refreshRate = redrawRate;
+
+        try {
+            videoPostProcessor = new VideoPostProcessor(
+                    context, renderTarget.getSurface(), width, height,
+                    renderOutputWidth, renderOutputHeight,
+                    renderViewportWidth, renderViewportHeight,
+                    renderViewportOffsetX, renderViewportOffsetY);
+        } catch (RuntimeException e) {
+            LimeLog.severe("Failed to initialize GLES video postprocessor");
+            e.printStackTrace();
+            return -5;
+        }
 
         return initializeDecoder(false);
     }
@@ -1190,6 +1217,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // Let the decoding code know to ignore codec exceptions now
         stopping = true;
 
+        if (videoPostProcessor != null) {
+            videoPostProcessor.stopRendering();
+        }
+
         // Halt the rendering thread
         if (rendererThread != null) {
             rendererThread.interrupt();
@@ -1236,21 +1267,33 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         // Wait for the renderer thread to shut down
-        try {
-            rendererThread.join();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
+        if (rendererThread != null) {
+            try {
+                rendererThread.join();
+            } catch (InterruptedException e) {
+                e.printStackTrace();
 
-            // InterruptedException clears the thread's interrupt status. Since we can't
-            // handle that here, we will re-interrupt the thread to set the interrupt
-            // status back to true.
-            Thread.currentThread().interrupt();
+                // InterruptedException clears the thread's interrupt status. Since we can't
+                // handle that here, we will re-interrupt the thread to set the interrupt
+                // status back to true.
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
     @Override
     public void cleanup() {
-        videoDecoder.release();
+        try {
+            if (videoDecoder != null) {
+                videoDecoder.release();
+                videoDecoder = null;
+            }
+        } finally {
+            if (videoPostProcessor != null) {
+                videoPostProcessor.release();
+                videoPostProcessor = null;
+            }
+        }
     }
 
     @Override
